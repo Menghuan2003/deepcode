@@ -22,3 +22,6 @@ target
 
 # Spec and plan documents (stored in Feishu, local copies not tracked)
 docs/plans/
+
+# Claude Code worktree artifacts
+.claude/
