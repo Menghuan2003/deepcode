@@ -1,15 +1,38 @@
 # deepcode
 
-面向 DeepSeek 优化的下一代编码 Agent。使用 Rust 构建，基于 rig-core + tonic gRPC，采用 ReAct 循环执行模型。
+面向 DeepSeek 优化的下一代编码 Agent。Rust 构建，全异步+多层ReAct循环框架，gRPC 流式通信。
 
-> 🚧 **项目处于早期开发阶段，尚未可用。**
+> 🚧 **早期开发中，尚未可用。**
 
-## 技术栈
+## 技术选型
 
-Rust · tokio · rig-core · tonic · prost · gRPC server streaming
+| 层面 | 选型 | 理由 |
+|------|------|------|
+| 语言 | **Rust** (edition 2024) | 零成本抽象、内存安全、生产级性能 |
+| 异步 | **tokio** | 成熟的 async runtime，全链路异步 |
+| LLM | **rig-core 0.36** | Rust 原生、内置 DeepSeek provider |
+| 通信 | **tonic + prost** | gRPC server streaming，强类型契约 |
+| 测试 | **TDD** | 严格 RED-GREEN-REFACTOR |
 
-## 开发状态
+## 开发哲学
 
-脚手架搭建中 —— `cargo build` + `cargo test` 通过，尚无业务逻辑。
+- **第一公民 DeepSeek** —— 不做"适配层"，做原生理解
+- **流式透明** —— Agent 的思考过程不应该是黑盒
+- **可介入** —— 用户应该能在 Agent 跑偏时拉回来
+- **TDD 不妥协** —— 每行生产代码都有先失败的测试
+- **KISS** —— 简单方案 > 聪明方案
 
-详见 CLAUDE.md 获取完整技术规范和开发指南。
+## 脚手架路线图
+
+- [x] Cargo.toml + proto 定义 + build.rs
+- [x] Tool trait 接口
+- [ ] Provider trait（rig-core 封装）
+- [ ] 配置系统（环境变量驱动）
+- [ ] gRPC service stub
+- [ ] ReAct 循环骨架
+- [ ] 集成测试 & 全量 clippy 通过
+- [ ] 首个可运行的 ReAct 循环
+
+## 技术细节
+
+详见 [CLAUDE.md](./CLAUDE.md)。
