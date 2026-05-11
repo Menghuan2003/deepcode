@@ -27,13 +27,42 @@ impl Tool for EchoTool {
     async fn execute(&self, args: serde_json::Value) -> Result<String> {
         Ok(args["message"].as_str().unwrap_or("no message").to_string())
     }
+
+    fn parallel_safe(&self) -> bool {
+        true
+    }
+
+    fn metadata(&self) -> &str {
+        r#"{"version":1}"#
+    }
+}
+
+struct DefaultTool;
+
+#[async_trait]
+impl Tool for DefaultTool {
+    fn name(&self) -> &str {
+        "default"
+    }
+
+    fn description(&self) -> &str {
+        "Default tool for testing default trait methods"
+    }
+
+    fn parameters(&self) -> serde_json::Value {
+        json!({"type": "object", "properties": {}})
+    }
+
+    async fn execute(&self, _args: serde_json::Value) -> Result<String> {
+        Ok("default".to_string())
+    }
 }
 
 #[tokio::test]
 async fn tool_trait_can_be_implemented() {
     let tool = EchoTool;
     assert_eq!(tool.name(), "echo");
-    assert!(tool.description().len() > 0);
+    assert!(!tool.description().is_empty());
 
     let result = tool.execute(json!({"message": "hello"})).await.unwrap();
     assert_eq!(result, "hello");
@@ -45,4 +74,28 @@ fn tool_parameters_returns_valid_json_schema() {
     let params = tool.parameters();
     assert_eq!(params["type"], "object");
     assert!(params["properties"]["message"]["type"] == "string");
+}
+
+#[test]
+fn tool_parallel_safe_defaults_to_false() {
+    let tool = DefaultTool;
+    assert!(!tool.parallel_safe());
+}
+
+#[test]
+fn tool_metadata_defaults_to_empty_json() {
+    let tool = DefaultTool;
+    assert_eq!(tool.metadata(), "{}");
+}
+
+#[test]
+fn echo_tool_parallel_safe_returns_true() {
+    let tool = EchoTool;
+    assert!(tool.parallel_safe());
+}
+
+#[test]
+fn echo_tool_metadata_returns_version_json() {
+    let tool = EchoTool;
+    assert_eq!(tool.metadata(), r#"{"version":1}"#);
 }

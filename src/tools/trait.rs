@@ -21,4 +21,16 @@ pub trait Tool: Send + Sync {
     /// # Errors
     /// 参数解析失败或工具执行失败时返回错误。
     async fn execute(&self, args: serde_json::Value) -> Result<String>;
+
+    /// 工具是否支持并行执行。
+    /// 默认返回 `false`，表示不支持并行执行。
+    fn parallel_safe(&self) -> bool {
+        false
+    }
+
+    /// 工具元数据，返回 JSON 字符串。
+    /// 默认返回 `"{}"`，表示无元数据。
+    fn metadata(&self) -> &str {
+        "{}"
+    }
 }
