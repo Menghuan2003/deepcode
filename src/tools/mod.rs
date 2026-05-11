@@ -3,6 +3,7 @@
 pub mod edit_file;
 pub mod encoding;
 pub mod read_file;
+pub mod task;
 pub mod truncate;
 pub mod write_file;
 
