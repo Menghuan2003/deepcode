@@ -1,6 +1,6 @@
-use super::*;
 use anyhow::Result;
 use async_trait::async_trait;
+use retrace::tools::{Tool, ToolResult};
 use serde_json::json;
 
 struct EchoTool;
@@ -24,8 +24,10 @@ impl Tool for EchoTool {
         })
     }
 
-    async fn execute(&self, args: serde_json::Value) -> Result<String> {
-        Ok(args["message"].as_str().unwrap_or("no message").to_string())
+    async fn execute(&self, args: serde_json::Value) -> Result<ToolResult> {
+        Ok(ToolResult::completed(
+            args["message"].as_str().unwrap_or("no message"),
+        ))
     }
 
     fn parallel_safe(&self) -> bool {
@@ -53,8 +55,8 @@ impl Tool for DefaultTool {
         json!({"type": "object", "properties": {}})
     }
 
-    async fn execute(&self, _args: serde_json::Value) -> Result<String> {
-        Ok("default".to_string())
+    async fn execute(&self, _args: serde_json::Value) -> Result<ToolResult> {
+        Ok(ToolResult::completed("default"))
     }
 }
 
@@ -65,7 +67,8 @@ async fn tool_trait_can_be_implemented() {
     assert!(!tool.description().is_empty());
 
     let result = tool.execute(json!({"message": "hello"})).await.unwrap();
-    assert_eq!(result, "hello");
+    assert!(result.success);
+    assert_eq!(result.content.as_deref(), Some("hello"));
 }
 
 #[test]
