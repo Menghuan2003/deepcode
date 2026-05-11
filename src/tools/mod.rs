@@ -1,5 +1,6 @@
 #![allow(unused_imports, dead_code)]
 
+pub mod edit_file;
 pub mod encoding;
 pub mod read_file;
 pub mod truncate;
