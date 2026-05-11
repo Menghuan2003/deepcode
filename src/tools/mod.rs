@@ -3,6 +3,7 @@
 pub mod encoding;
 pub mod read_file;
 pub mod truncate;
+pub mod write_file;
 
 mod r#trait;
 pub use r#trait::Tool;
