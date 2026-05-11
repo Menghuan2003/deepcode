@@ -1,5 +1,7 @@
 #![allow(unused_imports, dead_code)]
 
+pub mod encoding;
+
 mod r#trait;
 pub use r#trait::Tool;
 
