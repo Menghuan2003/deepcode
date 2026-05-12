@@ -12,6 +12,7 @@
 /// assert_eq!(strip_bom("\u{FEFF}hello"), "hello");
 /// assert_eq!(strip_bom("hello"), "hello");
 /// ```
+#[must_use]
 pub fn strip_bom(content: &str) -> &str {
     content.strip_prefix('\u{FEFF}').unwrap_or(content)
 }
@@ -24,6 +25,7 @@ pub fn strip_bom(content: &str) -> &str {
 /// assert!(has_bom("\u{FEFF}hello"));
 /// assert!(!has_bom("hello"));
 /// ```
+#[must_use]
 pub fn has_bom(content: &str) -> bool {
     content.starts_with('\u{FEFF}')
 }
@@ -38,6 +40,7 @@ pub fn has_bom(content: &str) -> bool {
 /// assert_eq!(detect_line_ending("hello\r\nworld"), "\r\n");
 /// assert_eq!(detect_line_ending("hello\nworld"), "\n");
 /// ```
+#[must_use]
 pub fn detect_line_ending(content: &str) -> &str {
     if content.contains("\r\n") {
         "\r\n"
@@ -55,6 +58,7 @@ pub fn detect_line_ending(content: &str) -> &str {
 /// use retrace::tools::encoding::normalize_line_endings;
 /// assert_eq!(normalize_line_endings("hello\r\nworld"), "hello\nworld");
 /// ```
+#[must_use]
 pub fn normalize_line_endings(content: &str) -> String {
     content.replace("\r\n", "\n")
 }
@@ -74,6 +78,7 @@ pub fn normalize_line_endings(content: &str) -> String {
 /// assert_eq!(restore_line_endings("hello\nworld", "\r\n"), "hello\r\nworld");
 /// assert_eq!(restore_line_endings("hello\nworld", "\n"), "hello\nworld");
 /// ```
+#[must_use]
 pub fn restore_line_endings(content: &str, original_ending: &str) -> String {
     if original_ending == "\r\n" {
         content.replace('\n', "\r\n")
@@ -92,6 +97,7 @@ pub fn restore_line_endings(content: &str, original_ending: &str) -> String {
 /// assert_eq!(truncate_at_char_boundary("hello world", 5), "hello");
 /// assert_eq!(truncate_at_char_boundary("你好世界", 2), "");
 /// ```
+#[must_use]
 pub fn truncate_at_char_boundary(s: &str, max_bytes: usize) -> &str {
     let boundary = s.floor_char_boundary(max_bytes);
     &s[..boundary]

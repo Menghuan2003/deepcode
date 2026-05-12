@@ -1,17 +1,18 @@
-//! EditFile 工具：编辑文件内容（基于搜索替换）。
+//! `EditFile` 工具：编辑文件内容（基于搜索替换）。
 //!
 //! 使用 4 级匹配引擎定位要替换的文本，并生成统一 diff 输出。
-//! 支持 BOM 保留、CRLF 保留、多匹配检查、auto_await 忽略。
+//! 支持 BOM 保留、CRLF 保留、多匹配检查、`auto_await` 忽略。
 
 use anyhow::{Result, anyhow};
 use async_trait::async_trait;
 use serde_json::json;
 use similar::{ChangeTag, TextDiff};
+use std::fmt::Write;
 use std::io;
 use std::path::Path;
 use tokio::fs;
 
-use crate::tools::*;
+use crate::tools::{Tool, ToolResult, encoding};
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -49,17 +50,16 @@ pub struct MatchResult {
 /// 去除每行首尾的空白字符。
 ///
 /// 将输入按换行符分割，对每一行调用 `str::trim()`，然后用换行符重新连接。
+#[must_use]
 pub fn trim_lines(s: &str) -> String {
-    s.lines()
-        .map(|line| line.trim())
-        .collect::<Vec<_>>()
-        .join("\n")
+    s.lines().map(str::trim).collect::<Vec<_>>().join("\n")
 }
 
 /// 将所有水平空白字符（空格、制表符等）序列替换为单个空格。
 ///
 /// 换行符（`\n`）和回车符（`\r`）不会被替换，仅水平空白被归一化。
 /// 这确保换行的语义被保留，而连续的空格/制表符被折叠为单个空格。
+#[must_use]
 pub fn normalize_whitespace(s: &str) -> String {
     let mut result = String::with_capacity(s.len());
     let mut prev_was_horizontal_ws = false;
@@ -87,9 +87,10 @@ pub fn normalize_whitespace(s: &str) -> String {
 /// 去除每行的前导空白字符。
 ///
 /// 按换行符分割输入，对每一行调用 `str::trim_start()`，然后用换行符重新连接。
+#[must_use]
 pub fn strip_indentation(s: &str) -> String {
     s.lines()
-        .map(|line| line.trim_start())
+        .map(str::trim_start)
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -101,8 +102,8 @@ pub fn strip_indentation(s: &str) -> String {
 /// 匹配级别（按顺序尝试）：
 /// 1. **Exact**：精确子串匹配
 /// 2. **Trim**：去除内容/搜索字符串首尾空白后匹配
-/// 3. **WhitespaceNormalized**：将所有水平空白序列归一化为单个空格后匹配
-/// 4. **IndentationFlexible**：去除每行前导空白后匹配
+/// 3. **`WhitespaceNormalized`**：将所有水平空白序列归一化为单个空格后匹配
+/// 4. **`IndentationFlexible`**：去除每行前导空白后匹配
 ///
 /// 如果 `replace_all` 为 `false` 且匹配结果出现多次，返回错误（含上下文）。
 ///
@@ -179,7 +180,7 @@ pub fn find_match(content: &str, search: &str, replace_all: bool) -> Result<Matc
         let line_no = norm_content[..pos].matches('\n').count() + 1;
         return Ok(MatchResult {
             line_no,
-            matched_text: norm_search.to_string(),
+            matched_text: norm_search.clone(),
             match_level: MatchLevel::WhitespaceNormalized,
         });
     }
@@ -318,8 +319,7 @@ fn find_normalized_span(content: &str, norm_search: &str) -> Option<usize> {
 /// 构建多匹配错误消息，包含每个匹配的行号和上下文。
 fn build_multiple_match_error(content: &str, search: &str, count: usize) -> anyhow::Error {
     let mut msg = format!(
-        "Search string found {} times. Use replace_all=true to replace all occurrences, or make the search string more specific:",
-        count,
+        "Search string found {count} times. Use replace_all=true to replace all occurrences, or make the search string more specific:",
     );
 
     let mut remaining = content;
@@ -329,10 +329,11 @@ fn build_multiple_match_error(content: &str, search: &str, count: usize) -> anyh
     while let Some(pos) = remaining.find(search) {
         occurrence += 1;
         if occurrence > 10 {
-            msg.push_str(&format!(
+            let _ = write!(
+                msg,
                 "\n  ... and {} more occurrence(s)",
                 count - occurrence + 1
-            ));
+            );
             break;
         }
 
@@ -347,14 +348,11 @@ fn build_multiple_match_error(content: &str, search: &str, count: usize) -> anyh
         let context_after_end = (context_after_start + 20).min(content.len());
         let context_after = escape_context(&content[context_after_start..context_after_end]);
 
-        msg.push_str(&format!(
-            "\n  Occurrence {}: line {}, \"{}»{}«{}\"",
-            occurrence,
-            line_no,
-            context_before,
+        let _ = write!(
+            msg,
+            "\n  Occurrence {occurrence}: line {line_no}, \"{context_before}»{}«{context_after}\"",
             escape_context(search),
-            context_after,
-        ));
+        );
 
         let end = pos + search.len();
         total_offset += end;
@@ -426,34 +424,24 @@ fn find_normalized_end(content: &str, start: usize, norm_search: &str) -> Option
         let sc = s_chars[si];
         let (_, cc) = c_chars[ci];
 
-        match sc {
-            '\n' | '\r' => {
-                if cc != sc {
-                    return None;
-                }
-                si += 1;
+        if sc == ' ' {
+            if !cc.is_whitespace() || cc == '\n' || cc == '\r' {
+                return None;
+            }
+            si += 1;
+            while ci < c_chars.len()
+                && c_chars[ci].1.is_whitespace()
+                && c_chars[ci].1 != '\n'
+                && c_chars[ci].1 != '\r'
+            {
                 ci += 1;
             }
-            ' ' => {
-                if !cc.is_whitespace() || cc == '\n' || cc == '\r' {
-                    return None;
-                }
-                si += 1;
-                while ci < c_chars.len()
-                    && c_chars[ci].1.is_whitespace()
-                    && c_chars[ci].1 != '\n'
-                    && c_chars[ci].1 != '\r'
-                {
-                    ci += 1;
-                }
+        } else {
+            if sc != cc {
+                return None;
             }
-            _ => {
-                if sc != cc {
-                    return None;
-                }
-                si += 1;
-                ci += 1;
-            }
+            si += 1;
+            ci += 1;
         }
     }
 
@@ -562,6 +550,7 @@ fn perform_replacement(
 ///
 /// 使用 `similar::TextDiff` 生成行级 diff，最多显示 `MAX_DIFF_CHANGE_LINES` 行变化。
 /// 如果内容完全相同，返回 `"(no changes)"`。
+#[must_use]
 pub fn generate_diff(old: &str, new: &str) -> String {
     if old == new {
         return "(no changes)".to_string();
@@ -597,7 +586,7 @@ pub fn generate_diff(old: &str, new: &str) -> String {
             ChangeTag::Equal => {}
         }
 
-        output.push_str(&format!("{sign}{value}"));
+        let _ = write!(output, "{sign}{value}");
     }
 
     if truncated {
@@ -609,7 +598,7 @@ pub fn generate_diff(old: &str, new: &str) -> String {
 
 // ── EditFile ───────────────────────────────────────────────────────────────────
 
-/// EditFile 工具：编辑文件内容（基于搜索替换）。
+/// `EditFile` 工具：编辑文件内容（基于搜索替换）。
 ///
 /// 使用 4 级匹配引擎定位要替换的文本：
 /// 1. 精确匹配 → 2. Trim 匹配 → 3. 空白归一化匹配 → 4. 缩进弹性匹配
@@ -621,11 +610,11 @@ pub struct EditFile;
 
 #[async_trait]
 impl Tool for EditFile {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "edit_file"
     }
 
-    fn description(&self) -> &str {
+    fn description(&self) -> &'static str {
         "Edits a file by searching for text and replacing it.\n\
          Parameters:\n\
          - `path` (required): File path to edit\n\
@@ -691,44 +680,35 @@ impl Tool for EditFile {
     async fn execute(&self, args: serde_json::Value) -> Result<ToolResult> {
         // ── 1. 参数验证 ──────────────────────────────────────────────────────
 
-        let path_str = match args["path"].as_str() {
-            Some(s) => s,
-            None => {
-                return Ok(ToolResult::error(
-                    "'path' parameter is required and must be a string",
-                ));
-            }
+        let Some(path_str) = args["path"].as_str() else {
+            return Ok(ToolResult::error(
+                "'path' parameter is required and must be a string",
+            ));
         };
 
         if path_str.is_empty() {
             return Ok(ToolResult::error("path must not be empty"));
         }
 
-        let old_string = match args["old_string"].as_str() {
-            Some(s) => s,
-            None => {
-                return Ok(ToolResult::error(
-                    "'old_string' parameter is required and must be a string",
-                ));
-            }
+        let Some(old_string) = args["old_string"].as_str() else {
+            return Ok(ToolResult::error(
+                "'old_string' parameter is required and must be a string",
+            ));
         };
 
         if old_string.is_empty() {
             return Ok(ToolResult::error("old_string must not be empty"));
         }
 
-        let new_string = match args["new_string"].as_str() {
-            Some(s) => s,
-            None => {
-                return Ok(ToolResult::error(
-                    "'new_string' parameter is required and must be a string",
-                ));
-            }
+        let Some(new_string) = args["new_string"].as_str() else {
+            return Ok(ToolResult::error(
+                "'new_string' parameter is required and must be a string",
+            ));
         };
 
         let replace_all = args
             .get("replace_all")
-            .and_then(|v| v.as_bool())
+            .and_then(serde_json::Value::as_bool)
             .unwrap_or(false);
 
         // 检查 old 和 new 是否相同

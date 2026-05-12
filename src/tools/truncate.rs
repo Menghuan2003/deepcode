@@ -20,8 +20,9 @@ pub struct TruncateResult {
 
 /// 按行数截断内容。
 ///
-/// 将内容按行分割，每行经过 `trim_start()` 处理后，根据 `max_lines` 和 `tail` 模式
-/// 保留指定数量的行。如果内容超出限制，返回截断后的结果和继续阅读提示。
+/// 将内容按行分割，根据 `max_lines` 和 `tail` 模式
+/// 保留指定数量的行。当需要截断时，每行会经过 `trim_start()` 处理。
+/// 如果内容不超出限制，返回原内容不变。
 ///
 /// # Arguments
 /// * `content` - 原始内容。
@@ -38,6 +39,7 @@ pub struct TruncateResult {
 /// let result = truncate_lines("line1\nline2\nline3", 2, false, 0);
 /// assert_eq!(result.truncated, "line1\nline2");
 /// ```
+#[must_use]
 pub fn truncate_lines(
     content: &str,
     max_lines: usize,
@@ -48,13 +50,8 @@ pub fn truncate_lines(
     let total_lines = lines.len();
 
     if total_lines <= max_lines {
-        let trimmed: String = lines
-            .iter()
-            .map(|line| line.trim_start())
-            .collect::<Vec<_>>()
-            .join("\n");
         return TruncateResult {
-            truncated: trimmed,
+            truncated: content.to_string(),
             truncated_lines: 0,
             continuation_hint: String::new(),
         };
@@ -106,6 +103,7 @@ pub fn truncate_lines(
 /// let result = truncate_chars_in_lines("a long line here", 6);
 /// assert_eq!(result, "a long");
 /// ```
+#[must_use]
 pub fn truncate_chars_in_lines(content: &str, max_chars_per_line: usize) -> String {
     content
         .lines()
@@ -140,6 +138,7 @@ pub fn truncate_chars_in_lines(content: &str, max_chars_per_line: usize) -> Stri
 /// assert_eq!(truncated, "hello");
 /// assert_eq!(remaining, 6);
 /// ```
+#[must_use]
 pub fn truncate_bytes(content: &str, max_bytes: usize) -> (String, usize) {
     let truncated = encoding::truncate_at_char_boundary(content, max_bytes);
     let remaining = content.len() - truncated.len();
@@ -161,6 +160,7 @@ pub fn truncate_bytes(content: &str, max_bytes: usize) -> (String, usize) {
 /// let hint = format_continuation_hint_offset(5, 10);
 /// assert_eq!(hint, "... 5 lines not shown (continue reading from offset=10)");
 /// ```
+#[must_use]
 pub fn format_continuation_hint_offset(truncated_lines: usize, offset: usize) -> String {
     format!("... {truncated_lines} lines not shown (continue reading from offset={offset})")
 }
@@ -179,6 +179,7 @@ pub fn format_continuation_hint_offset(truncated_lines: usize, offset: usize) ->
 /// let hint = format_continuation_hint_bytes(42);
 /// assert_eq!(hint, "... 42 bytes not shown");
 /// ```
+#[must_use]
 pub fn format_continuation_hint_bytes(truncated_bytes: usize) -> String {
     format!("... {truncated_bytes} bytes not shown")
 }

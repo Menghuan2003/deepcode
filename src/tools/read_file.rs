@@ -1,4 +1,4 @@
-//! ReadFile 工具：读取文件内容并以行号格式输出。
+//! `ReadFile` 工具：读取文件内容并以行号格式输出。
 //!
 //! 支持 BOM 剥离、行结尾归一化、二进制检测、偏移量定位和三段截断。
 
@@ -9,7 +9,7 @@ use std::io;
 use std::path::Path;
 use tokio::fs;
 
-use crate::tools::*;
+use crate::tools::{Tool, ToolResult, encoding, truncate};
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -28,7 +28,7 @@ const BINARY_NULL_THRESHOLD: f64 = 0.1;
 
 // ── ReadFile ───────────────────────────────────────────────────────────────────
 
-/// ReadFile 工具：读取文件内容并以 `LINE_NUM|CONTENT` 格式返回。
+/// `ReadFile` 工具：读取文件内容并以 `LINE_NUM|CONTENT` 格式返回。
 ///
 /// 支持 BOM 剥离、行结尾归一化、二进制检测、偏移量定位和三段截断。
 ///
@@ -46,11 +46,11 @@ pub struct ReadFile;
 
 #[async_trait]
 impl Tool for ReadFile {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "read_file"
     }
 
-    fn description(&self) -> &str {
+    fn description(&self) -> &'static str {
         "Reads a file and returns its contents with line numbers.\n\
          Parameters:\n\
          - `path` (required): Path to the file to read\n\
@@ -102,16 +102,14 @@ impl Tool for ReadFile {
     /// # Panics
     ///
     /// Does not panic.
+    #[allow(clippy::too_many_lines)]
     async fn execute(&self, args: serde_json::Value) -> Result<ToolResult> {
         // ── 1. 参数验证 ──────────────────────────────────────────────────────
 
-        let path_str = match args["path"].as_str() {
-            Some(s) => s,
-            None => {
-                return Ok(ToolResult::error(
-                    "'path' parameter is required and must be a string",
-                ));
-            }
+        let Some(path_str) = args["path"].as_str() else {
+            return Ok(ToolResult::error(
+                "'path' parameter is required and must be a string",
+            ));
         };
 
         if path_str.is_empty() {
@@ -172,15 +170,17 @@ impl Tool for ReadFile {
         }
 
         // ── 4. 二进制检测（检查前 8KB 中的 null 字节比例）───────────────────
-
-        let check_len = bytes.len().min(BINARY_CHECK_BYTES);
-        let null_count = bytes[..check_len].iter().filter(|&&b| b == 0).count();
-        if null_count as f64 / check_len as f64 > BINARY_NULL_THRESHOLD {
-            // 如果 BINARY_CHECK_BYTES < 8KB（文件较小），用实际检查长度报告
-            return Ok(ToolResult::error(format!(
-                "binary file detected: {:.1}% null bytes in first {check_len} bytes",
-                null_count as f64 / check_len as f64 * 100.0
-            )));
+        #[allow(clippy::cast_precision_loss, clippy::naive_bytecount)]
+        {
+            let check_len = bytes.len().min(BINARY_CHECK_BYTES);
+            let null_count = bytes[..check_len].iter().filter(|&&b| b == 0).count();
+            if null_count as f64 / check_len as f64 > BINARY_NULL_THRESHOLD {
+                // 如果 BINARY_CHECK_BYTES < 8KB（文件较小），用实际检查长度报告
+                return Ok(ToolResult::error(format!(
+                    "binary file detected: {:.1}% null bytes in first {check_len} bytes",
+                    null_count as f64 / check_len as f64 * 100.0
+                )));
+            }
         }
 
         // ── 5. 字符串转换 ────────────────────────────────────────────────────
@@ -210,7 +210,7 @@ impl Tool for ReadFile {
 
         let all_lines: Vec<&str> = content.lines().collect();
         let total_lines = all_lines.len();
-        let offset_idx = (offset - 1) as usize; // 转为 0-based
+        let offset_idx = usize::try_from(offset - 1).expect("offset >= 1 guaranteed");
 
         if offset_idx >= total_lines {
             return Ok(ToolResult::completed(format!(
@@ -237,7 +237,7 @@ impl Tool for ReadFile {
         if formatted.len() > MAX_LINES {
             let truncated = formatted.len() - MAX_LINES;
             formatted.truncate(MAX_LINES);
-            let next_offset = offset + MAX_LINES as i64;
+            let next_offset = offset + i64::try_from(MAX_LINES).expect("MAX_LINES fits in i64");
             hints.push(format!(
                 "... {truncated} lines not shown (continue reading from offset={next_offset})"
             ));

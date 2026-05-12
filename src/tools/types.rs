@@ -98,6 +98,7 @@ impl ToolResult {
     /// 格式化输出为 LLM 可读的字符串。
     ///
     /// 根据不同状态生成对人类友好的描述文本。
+    #[must_use]
     pub fn format_for_llm(&self) -> String {
         match self.status {
             ToolStatus::Completed => {

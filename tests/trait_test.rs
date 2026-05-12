@@ -7,11 +7,11 @@ struct EchoTool;
 
 #[async_trait]
 impl Tool for EchoTool {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "echo"
     }
 
-    fn description(&self) -> &str {
+    fn description(&self) -> &'static str {
         "Echoes back the input"
     }
 
@@ -34,7 +34,7 @@ impl Tool for EchoTool {
         true
     }
 
-    fn metadata(&self) -> &str {
+    fn metadata(&self) -> &'static str {
         r#"{"version":1}"#
     }
 }
@@ -43,11 +43,11 @@ struct DefaultTool;
 
 #[async_trait]
 impl Tool for DefaultTool {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "default"
     }
 
-    fn description(&self) -> &str {
+    fn description(&self) -> &'static str {
         "Default tool for testing default trait methods"
     }
 

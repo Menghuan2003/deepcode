@@ -16,7 +16,7 @@ use tokio::time::{Duration, timeout};
 
 use crate::tools::task::TaskRegistry;
 use crate::tools::truncate::format_continuation_hint_bytes;
-use crate::tools::*;
+use crate::tools::{Tool, ToolResult};
 
 /// 最大输出字节数（50 KB），超过此值会被截断。
 const MAX_OUTPUT_BYTES: usize = 50 * 1024;
@@ -116,11 +116,11 @@ impl Bash {
 
         tokio::spawn(async move {
             tokio::select! {
-                _ = cancel_token.cancelled() => {
+                () = cancel_token.cancelled() => {
                     // CancelTool 已更新 registry 状态为 Cancelled，
                     // child 被 drop 时 kill_on_drop 会杀死进程。
                 }
-                _ = tokio::time::sleep(timeout_dur) => {
+                () = tokio::time::sleep(timeout_dur) => {
                     // child 被 drop 时 kill_on_drop 会杀死进程。
                     registry_clone.mark_failed(
                         &tid,
@@ -180,11 +180,11 @@ impl Bash {
 
 #[async_trait]
 impl Tool for Bash {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "bash"
     }
 
-    fn description(&self) -> &str {
+    fn description(&self) -> &'static str {
         "Execute a shell command and return the output."
     }
 
@@ -246,22 +246,27 @@ impl Tool for Bash {
             return Ok(ToolResult::error("command must not be empty"));
         }
 
-        let timeout_secs = args.get("timeout").and_then(|v| v.as_u64()).unwrap_or(120);
+        let timeout_secs = args
+            .get("timeout")
+            .and_then(serde_json::Value::as_u64)
+            .unwrap_or(120);
+        // 避免 timeout=0 导致立即超时，0 视为使用默认值
+        let timeout_secs = if timeout_secs == 0 { 120 } else { timeout_secs };
 
         let workdir = args
             .get("workdir")
             .and_then(|v| v.as_str())
-            .map(|s| s.to_string());
+            .map(std::string::ToString::to_string);
 
         let auto_await = args
             .get("auto_await")
-            .and_then(|v| v.as_bool())
+            .and_then(serde_json::Value::as_bool)
             .unwrap_or(false);
 
         // TODO: sandbox integration
         let _sandbox = args
             .get("sandbox")
-            .and_then(|v| v.as_bool())
+            .and_then(serde_json::Value::as_bool)
             .unwrap_or(false);
 
         if auto_await {

@@ -1,4 +1,4 @@
-//! WriteFile 工具：写入文件内容。
+//! `WriteFile` 工具：写入文件内容。
 //!
 //! 支持创建新文件和覆盖已有文件，自动创建父目录，保留 BOM，生成统一 diff。
 
@@ -6,11 +6,12 @@ use anyhow::{Result, anyhow};
 use async_trait::async_trait;
 use serde_json::json;
 use similar::{ChangeTag, TextDiff};
+use std::fmt::Write;
 use std::io;
 use std::path::Path;
 use tokio::fs;
 
-use crate::tools::*;
+use crate::tools::{Tool, ToolResult, encoding};
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -22,7 +23,7 @@ const PREVIEW_LINES: usize = 6;
 
 // ── WriteFile ───────────────────────────────────────────────────────────────────
 
-/// WriteFile 工具：写入文件内容。
+/// `WriteFile` 工具：写入文件内容。
 ///
 /// 支持创建新文件和覆盖已有文件，自动创建父目录，保留 BOM，生成统一 diff。
 ///
@@ -33,11 +34,11 @@ pub struct WriteFile;
 
 #[async_trait]
 impl Tool for WriteFile {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "write_file"
     }
 
-    fn description(&self) -> &str {
+    fn description(&self) -> &'static str {
         "Writes content to a file. Creates parent directories automatically.\n\
          Parameters:\n\
          - `path` (required): File path to write\n\
@@ -85,13 +86,10 @@ impl Tool for WriteFile {
     async fn execute(&self, args: serde_json::Value) -> Result<ToolResult> {
         // ── 1. 参数验证 ──────────────────────────────────────────────────────
 
-        let path_str = match args["path"].as_str() {
-            Some(s) => s,
-            None => {
-                return Ok(ToolResult::error(
-                    "'path' parameter is required and must be a string",
-                ));
-            }
+        let Some(path_str) = args["path"].as_str() else {
+            return Ok(ToolResult::error(
+                "'path' parameter is required and must be a string",
+            ));
         };
 
         if path_str.is_empty() {
@@ -231,7 +229,7 @@ fn generate_diff(old: &str, new: &str) -> String {
             ChangeTag::Equal => {}
         }
 
-        output.push_str(&format!("{sign}{value}"));
+        let _ = write!(output, "{sign}{value}");
     }
 
     if truncated {

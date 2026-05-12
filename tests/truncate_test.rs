@@ -11,6 +11,15 @@ fn truncate_lines_short_content_unchanged() {
 }
 
 #[test]
+fn truncate_lines_short_content_preserves_whitespace() {
+    // 不截断时应保持内容原样，不应该 trim
+    let result = truncate_lines("  line1\n  line2\n  line3", 5, false, 0);
+    assert_eq!(result.truncated, "  line1\n  line2\n  line3");
+    assert_eq!(result.truncated_lines, 0);
+    assert!(result.continuation_hint.is_empty());
+}
+
+#[test]
 fn truncate_lines_long_content_truncated() {
     let result = truncate_lines("line1\nline2\nline3\nline4\nline5", 3, false, 0);
     assert_eq!(result.truncated, "line1\nline2\nline3");

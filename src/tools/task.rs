@@ -240,11 +240,11 @@ impl AwaitTool {
 
 #[async_trait]
 impl Tool for AwaitTool {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "await"
     }
 
-    fn description(&self) -> &str {
+    fn description(&self) -> &'static str {
         "Wait for a task to complete. Polls the task status until it finishes or times out."
     }
 
@@ -289,7 +289,7 @@ impl Tool for AwaitTool {
             .to_string();
         let timeout_secs = args
             .get("timeout_secs")
-            .and_then(|v| v.as_u64())
+            .and_then(serde_json::Value::as_u64)
             .unwrap_or(30);
 
         // Validate task exists
@@ -313,7 +313,6 @@ impl Tool for AwaitTool {
                 Some(h) => match h.status {
                     TaskStatus::Running => {
                         sleep(poll_interval).await;
-                        continue;
                     }
                     TaskStatus::Completed => {
                         return Ok(ToolResult::completed(format!("task {task_id} completed")));
@@ -352,11 +351,11 @@ impl ListTool {
 
 #[async_trait]
 impl Tool for ListTool {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "list"
     }
 
-    fn description(&self) -> &str {
+    fn description(&self) -> &'static str {
         "List all registered tasks with their status and elapsed time."
     }
 
@@ -415,11 +414,11 @@ impl CancelTool {
 
 #[async_trait]
 impl Tool for CancelTool {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "cancel"
     }
 
-    fn description(&self) -> &str {
+    fn description(&self) -> &'static str {
         "Cancel a running task by its task ID."
     }
 

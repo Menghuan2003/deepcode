@@ -32,7 +32,7 @@ pub trait Tool: Send + Sync {
 
     /// 工具元数据，返回 JSON 字符串。
     /// 默认返回 `"{}"`，表示无元数据。
-    fn metadata(&self) -> &str {
+    fn metadata(&self) -> &'static str {
         "{}"
     }
 }
