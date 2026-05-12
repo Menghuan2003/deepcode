@@ -24,7 +24,7 @@
 
 ### TDD
 - **严格 RED-GREEN-REFACTOR** — 先写测试 → 确认失败 → 最小代码 → 确认通过 → 重构
-- 测试文件命名: `tests/<module>_test.rs` 或 `src/<module>/tests.rs`
+- 测试文件命名: `tests/<module>_test.rs`（独立 tests/ 目录，不用 inline `#[cfg(test)]`）
 - 每个 `pub fn` 至少一个测试
 - 运行: `cargo test` / `cargo clippy -- -D warnings` / `cargo fmt --check`
 
