@@ -26,11 +26,11 @@
 
 - [x] Cargo.toml + proto 定义 + build.rs
 - [x] Tool trait 接口
+- [x] 工具层（7 个工具：read_file, write_file, edit_file, bash, TaskRegistry + 编码/截断工具函数，159 tests，clippy 零 warning）
 - [ ] Provider trait（rig-core 封装）
 - [ ] 配置系统（环境变量驱动）
 - [ ] gRPC service stub
 - [ ] ReAct 循环骨架
-- [ ] 集成测试 & 全量 clippy 通过
 - [ ] 首个可运行的 ReAct 循环
 
 ## 技术细节
