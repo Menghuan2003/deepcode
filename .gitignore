@@ -20,8 +20,8 @@ target
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
 
-# Spec and plan documents (stored in Feishu, local copies not tracked)
-docs/plans/
+# Spec and plan documents
+docs/
 
 # Claude Code worktree artifacts
 .claude/
